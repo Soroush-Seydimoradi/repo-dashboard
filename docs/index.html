@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Repository Dashboard</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #f6f8f7; --ink: #15231f; --muted: #56675f; --line: #cbd6d1; --accent: #0b6e59; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #101a17; --ink: #e4eee9; --muted: #9db0a7; --line: #2c3f37; --accent: #5fd0ad; }
+    }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem; }
+    h1 { margin: 0; font-size: 2rem; }
+    #status { color: var(--muted); margin: .25rem 0 2rem; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    /* The left rail reads like a commit graph: one node per repository. */
+    li { position: relative; padding: 0 0 1.75rem 1.75rem; border-left: 2px solid var(--line); }
+    li:last-child { border-left-color: transparent; }
+    li::before { content: ""; position: absolute; left: -7px; top: .45rem; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+    h2 { margin: 0; font-size: 1.1rem; }
+    p { margin: .2rem 0; overflow-wrap: anywhere; }
+    a { color: var(--accent); }
+    small { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Repository Dashboard</h1>
+    <p id="status" role="status">Loading...</p>
+    <ul id="repos"></ul>
+  </main>
+  <script>
+    function add(parent, tag, text) {
+      const element = document.createElement(tag);
+      element.textContent = text; // never innerHTML: commit messages are untrusted
+      parent.appendChild(element);
+      return element;
+    }
+
+    async function load() {
+      const response = await fetch("./data/repos.json", { cache: "no-cache" });
+      if (!response.ok) throw new Error("Fetch failed");
+      const repos = await response.json();
+      repos.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+
+      for (const repo of repos) {
+        const item = add(document.querySelector("#repos"), "li", "");
+        add(item, "h2", repo.repository);
+        add(item, "p", repo.message);
+        const meta = add(item, "small", new Date(repo.updated_at).toLocaleString("en-GB") + ", commit ");
+        const link = add(meta, "a", repo.sha.slice(0, 7));
+        if (repo.url.startsWith("https://github.com/")) link.href = repo.url;
+      }
+      document.querySelector("#status").textContent =
+        repos.length ? `${repos.length} repositories, newest first` : "No data yet. Run the workflow.";
+    }
+
+    load().catch(() => {
+      document.querySelector("#status").textContent =
+        "Unable to load dashboard. Open the page through a web server, not as a file.";
+    });
+  </script>
+</body>
+</html>
